@@ -1,4 +1,4 @@
-name: M0 checks
+name: ContractGuard checks
 
 on:
   push:
@@ -19,5 +19,6 @@ jobs:
         with:
           enable-cache: false
       - run: make sync
+      - run: make tools
       - name: Run lint, type, integration and fixture smoke checks
         run: make check

@@ -1,8 +1,9 @@
 # Status
 
-- **Milestone** M0 bootstrap complete. The repository has an independent zero-commit history.
-- **Verification** Fresh Darwin arm64 virtual environment from the lock. `make sync` and `uv pip check` passed. `make check` passed lock validation, lint, format, mypy and 14 tests. `make smoke` passed all eight matrix cases. No tests were skipped. Actionlint 1.7.12 validated the workflow locally.
-- **Compatibility** Native oasdiff 1.46.0 validated both OpenAPI 3.1 snapshots. Breaking and identical-spec probes gave the expected JSON and exits 1 and 0, respectively. The prospective official Python base image advertises Linux arm64 and amd64.
-- **Evidence** Local logs and probe JSON are in `artifacts/m0/` and are Git-ignored.
-- **Pending** Hosted CI has not run. The local Docker daemon was unavailable, so container runtime verification remains pending for M2. The M0 smoke is a single development fixture.
-- **Next milestone** M1, pending approval. Validate registered manifests and specs, implement the pinned diff adapter, record V1/V2 baseline outcomes and map changes to tests with explicit uncertainty.
+- **Milestone** M1 deterministic analysis complete. The M0 specs, service, consumer tests, reference patches, mutants and oracle were preserved.
+- **Analysis result** oasdiff 1.46.0 reported one response-envelope change for `GET /transactions`. V1 passed both tests. V2 failed only `tests/test_transactions.py::test_lists_transactions`, which mapped directly to the change. The disposition was `awaiting_change_approval`.
+- **Verification** Fresh locked macOS ARM64 environment. Dependency compatibility, lock, lint, formatting, strict mypy and 60 tests passed. The separate M0 smoke passed all eight cases. Workflow validation, installer syntax and positive/negative JSON report checks passed.
+- **Docker runtime** Passed on Docker Desktop 29.10.2 with the pinned Linux ARM64 Python 3.12.13 image, non-root UID, read-only root, loopback only active, no IPv4 routes, no effective capabilities and no new privileges.
+- **Evidence** Git-ignored outputs in `artifacts/m1/` include `analysis.json`, `verification.log`, `docker-arm64.log` and CLI error reports.
+- **Pending** Hosted CI execution and the M2 candidate isolation and verification gates. M1 supports registered fixtures and static impact evidence.
+- **Next milestone** M2, pending approval. Add change authorization, constrained patch policy, an isolated verification runner and independently enforced mutation gates.

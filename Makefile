@@ -1,7 +1,13 @@
-.PHONY: sync lock-check lint typecheck test smoke check
+.PHONY: sync tools lock-check lint typecheck test smoke analyze check
+
+OASDIFF ?= $(abspath artifacts/tools/oasdiff)
+export OASDIFF
 
 sync:
 	uv sync --locked
+
+tools:
+	sh scripts/install-oasdiff.sh
 
 lock-check:
 	uv lock --check
@@ -18,5 +24,8 @@ test:
 
 smoke:
 	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/integration/test_fixture_matrix.py
+
+analyze:
+	@PYTHONPATH=src uv run --locked python -m contractguard analyze
 
 check: lock-check lint typecheck test

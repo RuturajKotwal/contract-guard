@@ -1,29 +1,29 @@
 # Architecture
 
-## M0 implementation
-
-`fixtures/transaction_envelope` owns the V1 and V2 ASGI app factories, OpenAPI snapshots, original consumer tests and reference patches. V2 adds an envelope around the same ordered transaction records. The regression fixtures reuse the V2 response schema and each changes one behavioral expectation. Response specifications describe representation while `oracle/intent.json` records expected business outcomes separately.
-
-The outer Pytest suite makes a fresh temporary copy of the two consumer tests for each matrix row. It applies a fixed reference patch when specified and launches Pytest with an explicit fixture variant and its own configuration. It checks the exit code, exact test inventory and JUnit pass or assertion outcome. Service contract checks run separately and compare HTTP responses with the saved specs and intent data. The subprocess sees the local fixture source and is limited to trusted, checked-in material.
-
-`src/contractguard` reserves the core package for M1. The M0 workflow only installs locked dependencies, runs Ruff and mypy, and executes the fixture and independent checks.
-
-## Planned pipeline
+## M1 deterministic analysis
 
 ```mermaid
 flowchart LR
-  Inputs["Registered inputs"] --> Analysis["Validated specs, diff, baseline and impact"]
-  Analysis --> Approval["Explicit change approval"]
-  Approval --> Proposal["Scoped repair strategy"]
-  Proposal --> Policy["Patch policy"]
-  Policy --> Verify["Isolated tests and independent gates"]
-  Verify --> Evidence["Checks, fingerprints and disposition"]
-  Evidence --> Review["Human review and export"]
-  Oracle["Protected intent and regression fixtures"] --> Verify
+  Registry["Registered fixture and byte pins"] --> Specs["Bounded OpenAPI normalization"]
+  Specs --> Diff["Pinned oasdiff adapter"]
+  Diff --> Changes["Typed change set"]
+  Registry --> Baseline["Trusted V1 Pytest workspace"]
+  Baseline -->|Healthy| Updated["Trusted V2 Pytest workspace"]
+  Changes --> Impact["Static impact and observed failures"]
+  Updated --> Impact
+  Impact --> JSON["Versioned JSON analysis report"]
 ```
 
-M1 will load a registered manifest, validate and fingerprint inputs, invoke the local oasdiff CLI, and map typed changes and baseline failures to likely affected tests. The adapter will own the upstream JSON schema and exit handling. ContractGuard will own stable change IDs and explicit representation mappings.
+The fixture registry maps an ID to checked-in fixture paths. A schema-versioned manifest declares the input file hashes, execution files, protected oracle and expected Pytest node IDs. The engine reads and verifies the files once, then uses that byte snapshot for spec loading, test staging and AST analysis. V1 and V2 each get a fresh workspace and process. The trusted Pytest plugin records exact node IDs and setup, call and teardown phases. The engine reconciles this evidence with expected test inventory and process exits before using the results.
 
-M2 will keep policy, execution and intent checks behind separate interfaces. The candidate runs in an isolated test process that can reach only the fixture service through a dedicated internal channel. The service and oracle run outside the candidate process. The candidate workspace will be created from a validated file allowlist and discarded per attempt. A trusted controller will capture evidence and require every gate to pass before sending a candidate to review.
+The contracts package keeps OpenAPI input normalization, the oasdiff process adapter and change normalization separate. The adapter runs local validation and breaking-change checks with explicit configuration and timeout and output limits. Code derives supported change IDs from canonical typed fields. Change sets also include normalized spec digests and the pinned engine version. The report lists each input's raw digest for provenance.
 
-M3 adds the provider adapter, bounded coordinator and CLI. M5 wraps the same core with the control plane, durable jobs and review UI. The repair provider receives scoped context through the trusted controller. Job credentials, deployment services and protected evaluation material stay outside candidate execution and provider context.
+Impact analysis correlates literal `client.<method>(path)` calls with changed operations and run outcomes. A direct static association identifies likely impact. Route-template matches are heuristic. Dynamic URLs, helper indirection and ambiguous associations are reported as uncertain or unmapped when the available evidence cannot link them. The controller requests human change review only when every breaking finding and observed failure has sufficient direct evidence.
+
+M0's reference-patch and mutant smoke stays separate from M1 analysis. It tests the two hand-authored patches, protected fixture semantics and mutation behavior. The M1 subprocess receives only pinned executable fixture files. The manifest's oracle is fingerprinted for later stages.
+
+## Later milestones
+
+M2 introduces change authorization, constrained patch policy, candidate execution in an isolated Linux runner, and independent verification. Candidate and fixture service will run in separate execution contexts. The candidate sees only the required per-run fixture connection, and the trusted controller captures evidence and requires all verification gates.
+
+M3 adds the provider adapter, bounded coordinator and full CLI. M5 wraps the same core with a control plane, durable jobs and review UI. Provider credentials, deployment services and protected evaluation material stay outside candidate execution and provider context.

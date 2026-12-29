@@ -1,1 +1,1 @@
-"""Core package reserved for the ContractGuard engine."""
+"""Deterministic API contract analysis and test evidence."""

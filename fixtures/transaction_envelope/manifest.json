@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "fixture_id": "transaction_envelope",
+  "old_spec": "specs/v1.json",
+  "new_spec": "specs/v2.json",
+  "baseline_variant": "v1",
+  "updated_variant": "v2",
+  "execution_files": [
+    "__init__.py",
+    "service.py",
+    "regressions.py",
+    "tests/conftest.py",
+    "tests/test_health.py",
+    "tests/test_transactions.py"
+  ],
+  "oracle": "oracle/intent.json",
+  "expected_node_ids": [
+    "tests/test_health.py::test_health",
+    "tests/test_transactions.py::test_lists_transactions"
+  ],
+  "sha256": {
+    "__init__.py": "0d58947c4cb1c1386e51ff625488119abd4feb899f81a91b0ceeeb3f5d2b00d9",
+    "oracle/intent.json": "f695edd6a4d648237f784feeedb1b913cb99796a18f8f5621eeb211063c84491",
+    "regressions.py": "bdda064b633b5ba86a110227c16d6657e15a65c9798b0273f80aa7d6f26fc579",
+    "service.py": "62fe0767f7f40c9768c0e8e4c64bc79eb077d013dd90cb4a5837eaa951162733",
+    "specs/v1.json": "56ccdc967b3aebe075313765a7db105f2f881d7cd56d5d189715e8b73e1434fd",
+    "specs/v2.json": "a31e73b743fccc98c8d19fc564405cb72d509381eca7ba9455082b5e6e5e450b",
+    "tests/conftest.py": "fd68a29bbb34d726973cddb9cc0e4e46300a40f9afd39b1b3f8ed0ed532ecd30",
+    "tests/test_health.py": "e9d7cab995b455fab7f5fdf5916241832966cf420d584e15a0dd21be36d41721",
+    "tests/test_transactions.py": "d7531b93c4b55c7849728e9268462ab53b910d2afee110acc00eef5f4053885a"
+  }
+}

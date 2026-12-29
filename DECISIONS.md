@@ -30,3 +30,15 @@ The native arm64 host is the M0 development path. The manifest for the prospecti
 | A green suite against V2, even with matching snapshots, leaves business intent unresolved. | M2 must require the independent oracle and candidate-specific mutant kills. Ambiguous changes need trusted intent or abstention. |
 | The M3 table lists a live run in its gate while its detail requires budget approval. | The offline and mock gates remain independently reproducible. Live-provider evidence stays pending until budget approval and execution. |
 | Early CI smoke and the M4 benchmark use different evidence. | Run the fixed M0 development matrix in CI. Keep future holdout oracles and labels outside repair and routine smoke. |
+
+## ADR 004 — Registered M1 input and diff boundaries
+
+**Accepted for M1.** Register the transaction fixture by ID. Pin raw specs, execution files and oracle with SHA-256, and pin the expected Pytest node IDs. Load OpenAPI 3.1.0 JSON and a JSON-compatible subset of YAML with PyYAML 6.0.5. Reject duplicates, alias expansion, external references, alternate reference dialects and unsupported operation structures before the CLI. The adapter stages normalized JSON, calls the pinned validator and invokes breaking-change checks with `--fail-on WARN`. It also disables `--allow-external-refs` explicitly. The pinned binary defaults that flag to true. Use explicit empty configuration and disable remote fetch and publishing. [oasdiff CLI](https://www.oasdiff.com/docs/getting-started), [pinned release](https://github.com/oasdiff/oasdiff/releases/tag/v1.46.0), [PyYAML documentation](https://pyyaml.org/wiki/PyYAMLDocumentation).
+
+Changes cover equivalent array schemas wrapped in one required field, explicitly declared operation moves, and top-level JSON request requirements. A rule finding alone supplies neither an envelope field nor a rename mapping. Canonical IDs use typed scope, pointers and before/after values. Unsupported findings retain their rule ID and rationale. Exact spec digests and the engine version are part of the change-set identity. A green run with no breaking findings describes the registered suite and diff coverage.
+
+## ADR 005 — M1 execution and dispositions
+
+**Accepted for M1.** Run the original tests via a fixed Pytest subprocess in a fresh workspace for each service version. Pin test inventory and reconcile native node IDs, exits and phase outcomes. Keep bounded stdout/stderr and concise failure evidence inline in the versioned report. The temporary workspace carries no oracle or patch file. A baseline failure blocks further analysis execution. M1 reports static impact and uncertainty for human review, and leaves candidate verification to M2.
+
+The official Python 3.12.13 slim-bookworm Linux ARM64 image was run locally by digest `sha256:3f9c7f75b916e8279e24136d7a57769aba9e193715be52570417698c52d6eed0` on Docker Desktop 29.10.2. The smoke confirmed ARM64, non-root UID, read-only root, loopback as the sole active interface, no IPv4 routes, no effective capabilities and no new privileges. This verifies the base runtime. Dedicated candidate/fixture isolation and its negative tests remain M2 work.

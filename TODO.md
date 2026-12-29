@@ -1,6 +1,6 @@
 # Implementation milestones
 
-Only M0 is approved. Requirement IDs refer to [PROJECT.md](PROJECT.md). Every row is required within its milestone. Gates require observed evidence.
+M0 and M1 are complete. M2 awaits approval. Requirement IDs refer to [PROJECT.md](PROJECT.md). Every row is required within its milestone. Gates require observed evidence.
 
 ## M0 — Bootstrap
 
@@ -11,12 +11,18 @@ Only M0 is approved. Requirement IDs refer to [PROJECT.md](PROJECT.md). Every ro
 | M0.3 Fixture and protected evidence | Verified | M0.2 | FR-03, FR-08, FR-09 | Eight cases matched expected outcomes. Correct repair kills wrong-ID and missing-record mutants. Weak repair survives wrong ID and still kills missing-record mutant. Six independent snapshot, intent and mutant checks passed. |
 | M0.4 Automated checks and CI skeleton | Verified | M0.2, M0.3 | NFR-01, NFR-06 | `make check`, `make smoke` and actionlint passed. The workflow uses a read-only token and has no secret, provider or deploy job. Hosted CI execution remains pending. |
 
+## M1 — Deterministic analysis
+
+| Task | Status | Depends on | Requirements | Acceptance and evidence |
+| --- | --- | --- | --- | --- |
+| M1.1 Registered inputs and diff | Verified | M0 | FR-01, FR-02, NFR-01 | Pinned manifests and spec checks rejected unsafe, malformed and unsupported inputs. Live oasdiff tests covered JSON/YAML normalization, envelope, declared path rename, required property and an unsupported break. |
+| M1.2 Baseline and impact | Verified | M1.1 | FR-03, FR-04, FR-10 | The unchanged suite recorded two V1 passes and one V2 assertion failure. The direct association identified the transaction test. Tests reproduced unchanged, broken-baseline, uncertain, mixed-failure and infrastructure outcomes. |
+| M1.3 Analysis report and runtime checks | Verified | M1.1, M1.2 | NFR-01, NFR-02, NFR-06 | `make analyze` emitted schema-versioned JSON. Offline checks passed 60 tests and the independent eight-case M0 matrix. CLI error reports and the pinned Linux ARM64 Docker image smoke passed. Hosted CI remains pending. |
+
 ## Subsequent milestones
 
 | Task | Status | Depends on | Requirements | Acceptance |
 | --- | --- | --- | --- | --- |
-| M1.1 Registered inputs and diff | Pending | M0 | FR-01, FR-02, NFR-01 | Pinned manifests and local spec validation reject unsafe, malformed and unsupported inputs. Emit stable typed records with pointers for covered changes. |
-| M1.2 Baseline and impact | Pending | M1.1 | FR-03, FR-04, FR-10 | Record exits, counts, failures and durations for V1/V2. Match known affected tests, label uncertainty, classify unchanged inputs and block on a broken baseline. |
 | M2.1 Approval, rule and patch policy | Pending | M1 | FR-05, FR-06, FR-07 | Only approved scope can produce a candidate. Reject prohibited path, protected-file, assertion weakening and skip cases. |
 | M2.2 Isolated execution and evidence gates | Pending | M2.1 | FR-08, FR-09, FR-10, NFR-02, NFR-04 | Prove runner isolation, bounded execution and cleanup. Reference repair passes all gates. Weak, regression, timeout and missing-evidence cases fail closed. |
 | M3.1 Bounded provider and offline CLI | Pending | M2 | FR-06, FR-10–FR-12, FR-14, NFR-05, NFR-10 | Reproduce offline analysis, verification, inspect, review and export. Test malformed output, timeouts and budget limits with a mock. Live execution requires budget authorization. |
