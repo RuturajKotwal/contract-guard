@@ -1,0 +1,1 @@
+"""Trusted synthetic development fixtures."""

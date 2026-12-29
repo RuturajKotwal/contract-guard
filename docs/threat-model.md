@@ -1,0 +1,21 @@
+# Threat model
+
+## Assets and trust boundaries
+
+Protected M0 inputs are both OpenAPI snapshots, service and mutant code, the original consumer suite and its configuration, both reference patches, the intent file, and the acceptance harness under `tests/integration`. Keep these inputs outside the repair write scope. Review intentional changes to these files as changes to trusted evidence. The M0 fixture is development data. A frozen held-out evaluation will have a separate registry and label set.
+
+Repository files, contract descriptions, test logs and model output are untrusted when they enter the future repair pipeline. The trusted controller owns input registration, approval, execution and evidence. A proposer receives a limited view and returns a structured patch. A reviewer controls export of a verified candidate.
+
+## Threats and controls
+
+| Threat | M0 boundary | Required later control |
+| --- | --- | --- |
+| Tests pass after losing a meaningful behavioral assertion | The weak patch and wrong-ID fixture reproduce masking. The correct reference patch fails at the identity assertion. The independent intent checks validate the fixture and each regression. | Require structural policy, healthy baseline, target and full suite, independent intent, candidate kills of required mutants, and complete evidence. Missing or contradictory evidence blocks verification. |
+| Candidate overwrites source, tests outside scope or evidence | Only fixed patches are applied to disposable copies. The acceptance harness and original inputs are trusted local files. | Resolve registered paths safely, allowlist payload files, reject traversal, symlinks, binaries and protected targets. Apply to a new workspace and pin candidate, input and policy versions. |
+| Candidate code reads secrets, modifies the host or reaches external services | Local subprocesses execute only repository-authored fixture tests and reference patches. Tests use an in-process ASGI client and a minimal subprocess environment. | Use a disposable non-root runner with read-only base, dropped capabilities, no new privileges, tight resource and output limits, and no credentials, sensitive mounts or Docker socket. Prove isolation and cleanup before executing generated code. |
+| Candidate learns regression labels or reads service internals | Fixture variants and labels are intentionally visible to the trusted development harness. | Keep oracle, labels, mutant-selection signals and service internals outside the candidate process and provider payload. Expose one fixture endpoint for a run. Verify only the necessary fixture traffic is reachable and host and external egress are denied. |
+| Untrusted input makes tools fetch remote specs or follow local references | Saved specs use internal component references and the probe takes local file paths. | Validate and bound specs before calling tools, reject external references and path escapes, and deny egress during analysis of user-controlled input. |
+| Prompt injection broadens scope or extracts protected data | M0 has no provider integration. | Treat prompt inputs as data, enforce authority and approval in the controller, minimize context, redact evidence, and separate provider credentials from execution. |
+| Stale approval, failed run or CI credential exposure | CI uses a read-only token, no credential persistence and no secret or deployment job. No candidate or deployment state exists in M0. | Bind approval to the candidate hash and input revision. Block success on runner errors and cancellation. Fence worker finalization and keep CI and deployment trust separate. |
+
+The M0 subprocess is a test harness for trusted sources. It shares the host's filesystem permissions. Docker isolation must be validated in M2 with negative checks for writes, access to credentials, network egress, runaway processes and cleanup. Support registered fixtures only and retain the private/local boundary in the MVP. A passing curated mutation set bounds the verification claim to the covered behaviors.

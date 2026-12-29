@@ -1,0 +1,8 @@
+{
+  "status_code": 200,
+  "transactions": [
+    {"id": "settlement-014", "amount_cents": 2599, "currency": "EUR"},
+    {"id": "settlement-027", "amount_cents": 840, "currency": "EUR"}
+  ],
+  "next_cursor": null
+}
