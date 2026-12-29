@@ -22,3 +22,8 @@ jobs:
       - run: make tools
       - name: Run lint, type, integration and fixture smoke checks
         run: make check
+      - run: make runner-image
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+      - name: Verify the deterministic and reference candidates in Docker
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        run: make verify-smoke

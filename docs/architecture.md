@@ -20,10 +20,31 @@ The contracts package keeps OpenAPI input normalization, the oasdiff process ada
 
 Impact analysis correlates literal `client.<method>(path)` calls with changed operations and run outcomes. A direct static association identifies likely impact. Route-template matches are heuristic. Dynamic URLs, helper indirection and ambiguous associations are reported as uncertain or unmapped when the available evidence cannot link them. The controller requests human change review only when every breaking finding and observed failure has sufficient direct evidence.
 
-M0's reference-patch and mutant smoke stays separate from M1 analysis. It tests the two hand-authored patches, protected fixture semantics and mutation behavior. The M1 subprocess receives only pinned executable fixture files. The manifest's oracle is fingerprinted for later stages.
+M0's reference-patch and mutant smoke stays separate from M1 analysis. It tests the two hand-authored patches, protected fixture semantics and mutation behavior. The M1 subprocess receives only pinned executable fixture files. The manifest fingerprints the oracle for verification.
+
+## M2 deterministic verification
+
+```mermaid
+flowchart LR
+  Fresh["Fresh analysis and pinned inputs"] --> Scope["Explicit hash-bound approval"]
+  Scope --> Rule["One-line envelope rewrite"]
+  Rule --> Policy["Exact patch and structural policy"]
+  Policy --> Suite["Disposable Pytest containers"]
+  Control["Trusted controller"] --> Service["Separate fixture containers"]
+  Suite -->|Unix socket| Service
+  Service --> Probe["Independent service observations"]
+  Oracle["Pinned intent and check-specific mutant expectations"] --> Compare["Independent comparison"]
+  Probe --> Compare
+  Suite --> Result["Versioned gate report"]
+  Compare --> Result
+```
+
+Approval is a local explicit decision for a canonical change and input revision. Verification repeats M1 analysis and admits the single registered response-envelope change. The strategy reads one consumer source snapshot and builds a unified diff. The policy parses one exact-context hunk, validates its path and size, and checks that its single line replacement equals the authorized rewrite. Only resulting bytes go to a disposable candidate payload. A failed structural check stops a submitted patch. The digest-pinned M0 weak reference may run for diagnosis and retains its failure.
+
+The controller stages service and suite payloads separately. The M2 test client fixture drives the same consumer assertions over HTTP on a Unix socket. Healthy V2 runs target and full suite in separate containers. The controller reads the existing independent oracle and compares a trusted service probe against it and the saved V2 contract. For each required mutant, the probe confirms the exact seeded regression before the candidate test runs. A kill requires the expected failure in the candidate's call phase. The oracle's observation alone supplies no kill credit.
+
+The result includes the fresh analysis ID, bound approval, candidate diff and hash, workspace fingerprint, pinned runner image ID and resource limits, baseline and suite evidence, per-mutant disposition and cleanup. All required gates must pass for a verified candidate.
 
 ## Later milestones
-
-M2 introduces change authorization, constrained patch policy, candidate execution in an isolated Linux runner, and independent verification. Candidate and fixture service will run in separate execution contexts. The candidate sees only the required per-run fixture connection, and the trusted controller captures evidence and requires all verification gates.
 
 M3 adds the provider adapter, bounded coordinator and full CLI. M5 wraps the same core with a control plane, durable jobs and review UI. Provider credentials, deployment services and protected evaluation material stay outside candidate execution and provider context.

@@ -1,6 +1,6 @@
 # Implementation milestones
 
-M0 and M1 are complete. M2 awaits approval. Requirement IDs refer to [PROJECT.md](PROJECT.md). Every row is required within its milestone. Gates require observed evidence.
+M0, M1 and M2 are complete. M3 awaits approval. Requirement IDs refer to [PROJECT.md](PROJECT.md). Every row is required within its milestone. Gates require observed evidence.
 
 ## M0 — Bootstrap
 
@@ -19,12 +19,18 @@ M0 and M1 are complete. M2 awaits approval. Requirement IDs refer to [PROJECT.md
 | M1.2 Baseline and impact | Verified | M1.1 | FR-03, FR-04, FR-10 | The unchanged suite recorded two V1 passes and one V2 assertion failure. The direct association identified the transaction test. Tests reproduced unchanged, broken-baseline, uncertain, mixed-failure and infrastructure outcomes. |
 | M1.3 Analysis report and runtime checks | Verified | M1.1, M1.2 | NFR-01, NFR-02, NFR-06 | `make analyze` emitted schema-versioned JSON. Offline checks passed 60 tests and the independent eight-case M0 matrix. CLI error reports and the pinned Linux ARM64 Docker image smoke passed. Hosted CI remains pending. |
 
+## M2 — Deterministic repair and verification
+
+| Task | Status | Depends on | Requirements | Acceptance and evidence |
+| --- | --- | --- | --- | --- |
+| M2.1 Approval, rule and patch policy | Verified | M1 | FR-05, FR-06, FR-07 | The generated patch matches the protected correct reference. Missing and stale approvals, path escapes, nonminimal changes, skips and assertion weakening fail closed. |
+| M2.2 Isolated execution and evidence gates | Verified | M2.1 | FR-08, FR-09, FR-10, NFR-02, NFR-04 | Both healthy suites passed for the correct and weak references. The correct and generated repairs killed both required mutants. The weak repair missed the wrong ID and was rejected. Docker cases proved read-only mounts, backend mismatch rejection and timeout cleanup. |
+| M2.3 Reports and preservation | Verified | M2.1, M2.2 | NFR-01, NFR-06 | CLI JSON and Markdown evidence was generated locally. Dependency and quality checks, 87 host tests, six Docker tests and the independent eight-case M0 smoke passed. The protected M0 fixture and M0/M1 test sources matched Git. |
+
 ## Subsequent milestones
 
 | Task | Status | Depends on | Requirements | Acceptance |
 | --- | --- | --- | --- | --- |
-| M2.1 Approval, rule and patch policy | Pending | M1 | FR-05, FR-06, FR-07 | Only approved scope can produce a candidate. Reject prohibited path, protected-file, assertion weakening and skip cases. |
-| M2.2 Isolated execution and evidence gates | Pending | M2.1 | FR-08, FR-09, FR-10, NFR-02, NFR-04 | Prove runner isolation, bounded execution and cleanup. Reference repair passes all gates. Weak, regression, timeout and missing-evidence cases fail closed. |
 | M3.1 Bounded provider and offline CLI | Pending | M2 | FR-06, FR-10–FR-12, FR-14, NFR-05, NFR-10 | Reproduce offline analysis, verification, inspect, review and export. Test malformed output, timeouts and budget limits with a mock. Live execution requires budget authorization. |
 | M4.1 Independent evaluation | Pending | M3 | FR-13, FR-20, NFR-08 | Freeze independent holdout and compare strategies with reproducible raw counts, masking, latency, failures, budgets and versions. Any false verification blocks release under evaluated scope. |
 | M5.1 Control plane and review UI | Pending | M4 | FR-15–FR-17, NFR-03, NFR-07, NFR-09 | Run the private registered-fixture review/export workflow locally and exercise duplicates, stale decisions, leases, restart and runner failures. |

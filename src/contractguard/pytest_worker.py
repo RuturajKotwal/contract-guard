@@ -55,13 +55,16 @@ class Capture:
         )
         return report
 
-    def pytest_sessionfinish(self, exitstatus: int) -> None:
-        evidence = SessionEvidence(
+    def evidence(self, exitstatus: int) -> SessionEvidence:
+        return SessionEvidence(
             exit_code=int(exitstatus),
             collected=self.collected,
             phases=self.phases,
             collection_errors=self.collection_errors,
         )
+
+    def pytest_sessionfinish(self, exitstatus: int) -> None:
+        evidence = self.evidence(exitstatus)
         (self.workspace / "results.json").write_text(evidence.model_dump_json(), encoding="utf-8")
 
 

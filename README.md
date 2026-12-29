@@ -1,6 +1,6 @@
 # ContractGuard
 
-ContractGuard analyzes approved API-contract migrations for Python integration suites. M1 validates registered fixture inputs, captures V1 and V2 test evidence, and reports breaking changes and likely test impact.
+ContractGuard analyzes API-contract migrations and verifies deterministic repairs to Python integration tests. The registered transaction fixture demonstrates one response-envelope change and two independent regression checks.
 
 ## Setup and checks
 
@@ -34,6 +34,33 @@ The versioned JSON report contains the manifest and input hashes, diff engine ve
 | `infra_error` | A required tool, subprocess or evidence check failed. | 2 |
 
 The input scope is registered OpenAPI 3.1.0 JSON or YAML with internal JSON Pointer references. YAML aliases and anchors, alternate reference dialects, external references, referenced path items, webhooks and callbacks are excluded. Supported change records cover a unique preserving response envelope, a declared endpoint move, and a top-level required JSON request field. Other breaking findings lead to abstention. Direct mappings use literal registered-client calls. Route-template matches are heuristic, and the report lists uncertain or unmapped IDs.
+
+## Approve and verify the envelope repair
+
+M2 uses a local Docker Engine with Linux cgroup v2 and the default seccomp profile. Docker Desktop on macOS ARM64 is supported. Set `CONTRACTGUARD_DOCKER_SOCKET` if the local Unix socket is at a different path from the Docker Desktop or system default.
+
+```sh
+make runner-image
+UV_OFFLINE=1 make verify-smoke
+```
+
+Inspect `changes.changes` in the analysis JSON. Use its envelope change ID and provide a reason to authorize that specific revision.
+
+```sh
+mkdir -p artifacts/m2
+export PYTHONPATH=src OASDIFF=artifacts/tools/oasdiff UV_OFFLINE=1
+uv run --locked python -m contractguard approve \
+  --analysis artifacts/m1/analysis.json --change-id '<change-id-from-report>' \
+  --reason 'Approve the transaction response envelope' > artifacts/m2/approval.json
+uv run --locked python -m contractguard verify \
+  --approval artifacts/m2/approval.json > artifacts/m2/deterministic.json
+```
+
+Verification reruns analysis against the pinned checkout and matches the approval to the current manifest, raw specs and change. The deterministic candidate changes only the JSON access line. The report includes the unified diff and its hash, image and workspace fingerprints, and all gate outcomes. Use `--format markdown` for the table view. A verified result is ready for human review and the diff remains a review artifact.
+
+Use `--reference correct` and `--reference weak` to reproduce the protected M0 cases with the same approval. Both pass the healthy V2 targeted and full suites. The correct patch kills both mutants and verifies. The weak patch loses the ID assertion and the wrong-ID mutant survives, so the verifier rejects it. A submitted local patch can be checked with `--patch`; the same single-file, single-line policy applies.
+
+The verification CLI exits 0 for `verified_candidate` or `no_change_needed`, 1 for `rejected` or `abstained`, and 2 for an infrastructure or input-reading error. Image setup fetches public dependencies. The verification containers run without IP networking.
 
 ## Independent M0 regression fixture
 

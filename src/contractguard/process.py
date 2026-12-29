@@ -40,6 +40,7 @@ def run_process(
         return ProcessResult(None, b"", b"", monotonic() - started, "launch_failed")
 
     error: Literal["timeout", "output_limit", "capture_failed"] | None = None
+    interrupted = False
     assert process.stdout is not None and process.stderr is not None
     with process, selectors.DefaultSelector() as selector:
         selector.register(process.stdout, selectors.EVENT_READ, 0)
@@ -68,8 +69,11 @@ def run_process(
             error = "timeout"
         except OSError:
             error = "capture_failed"
+        except BaseException:
+            interrupted = True
+            raise
         finally:
-            if error:
+            if error or interrupted:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:

@@ -8,3 +8,4 @@
 - Run only registered, trusted fixtures on the host. Candidate-generated code requires the M2 isolation and verification gate. Never give a model direct execution or write authority.
 - Local implementation and checks within the approved milestone are authorized. Paid provider calls, cloud provisioning, external deployment, public exposure, commits and pushes require explicit authorization.
 - Use `make check` and `make smoke` for milestone checks. M1 integration tests use pinned oasdiff from `make tools` or the trusted `OASDIFF` override. Record observed results, skipped checks and remaining risks.
+- Use `make runner-image` and `make verify-smoke` for the M2 Docker gate. Keep it separate from host tests and require real isolation, mutation and cleanup evidence for milestone closure.

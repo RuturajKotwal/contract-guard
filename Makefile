@@ -1,4 +1,4 @@
-.PHONY: sync tools lock-check lint typecheck test smoke analyze check
+.PHONY: sync tools runner-image lock-check lint typecheck test smoke verify-smoke analyze check
 
 OASDIFF ?= $(abspath artifacts/tools/oasdiff)
 export OASDIFF
@@ -8,6 +8,9 @@ sync:
 
 tools:
 	sh scripts/install-oasdiff.sh
+
+runner-image:
+	sh scripts/build-runner.sh
 
 lock-check:
 	uv lock --check
@@ -20,10 +23,13 @@ typecheck:
 	uv run --locked mypy
 
 test:
-	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest
+	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest --ignore=tests/docker
 
 smoke:
 	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/integration/test_fixture_matrix.py
+
+verify-smoke:
+	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/docker
 
 analyze:
 	@PYTHONPATH=src uv run --locked python -m contractguard analyze
