@@ -23,13 +23,13 @@ typecheck:
 	uv run --locked mypy
 
 test:
-	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest --ignore=tests/docker
+	CONTRACTGUARD_LIVE_KILL_SWITCH=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest --ignore=tests/docker
 
 smoke:
-	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/integration/test_fixture_matrix.py
+	CONTRACTGUARD_LIVE_KILL_SWITCH=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/integration/test_fixture_matrix.py
 
 verify-smoke:
-	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/docker
+	CONTRACTGUARD_LIVE_KILL_SWITCH=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked python -m pytest -v tests/docker
 
 analyze:
 	@PYTHONPATH=src uv run --locked python -m contractguard analyze

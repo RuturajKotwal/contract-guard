@@ -1,5 +1,6 @@
 """One fail-closed deterministic verification attempt."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +11,7 @@ from uuid import uuid4
 from contractguard.analysis import analyze
 from contractguard.contracts.oasdiff import DiffAdapter
 from contractguard.errors import AnalysisError
+from contractguard.llm.models import GatewayError
 from contractguard.models import ExecutionEvidence, Issue
 from contractguard.registry import (
     REPO_ROOT,
@@ -36,6 +38,7 @@ from contractguard.verification.oracle import (
 )
 from contractguard.verification.policy import (
     POLICY_VERSION,
+    ProposalContext,
     Refusal,
     Scope,
     apply_diff,
@@ -62,6 +65,7 @@ GATES = (
     *(f"mutation_{name}" for name in MUTANTS),
     "cleanup",
 )
+type Proposer = Callable[[ProposalContext], str]
 
 
 def record(
@@ -265,6 +269,8 @@ def prepare_candidate(
     scope: Scope,
     reference: Reference | None,
     submitted: str | None,
+    *,
+    from_gateway: bool = False,
 ) -> bytes | None:
     original = fixture.files[scope.path]
     try:
@@ -274,7 +280,7 @@ def prepare_candidate(
         record(report, "structure", "fail", exc.code, str(exc))
         return None
 
-    strategy: Literal["deterministic", "reference", "submitted"]
+    strategy: Literal["deterministic", "reference", "submitted", "llm"]
     try:
         if reference is not None:
             data = read_registered_file(root, f"{fixture.location}/patches/{reference}.patch")
@@ -282,7 +288,7 @@ def prepare_candidate(
                 raise Refusal("reference_drift", "The protected reference patch digest differs")
             diff, strategy = data.decode("utf-8"), "reference"
         elif submitted is not None:
-            diff, strategy = submitted, "submitted"
+            diff, strategy = submitted, "llm" if from_gateway else "submitted"
         else:
             diff, strategy = make_diff(original, expected, scope.path), "deterministic"
         repaired = apply_diff(original, diff, scope.path)
@@ -297,16 +303,6 @@ def prepare_candidate(
         record(report, "patch_application", "error", exc.issue.code, exc.issue.message)
         return None
 
-    patch_hash = hash_bytes(diff.encode())
-    report.candidate = Candidate(
-        id=hash_bytes(json_bytes([fixture.manifest_sha256, scope.change_id, patch_hash])),
-        strategy=strategy,
-        strategy_version=POLICY_VERSION,
-        change_id=scope.change_id,
-        path=scope.path,
-        patch_sha256=patch_hash,
-        unified_diff=diff,
-    )
     record(
         report,
         "patch_application",
@@ -314,6 +310,8 @@ def prepare_candidate(
         "patch_applies",
         "One scoped text hunk matched the original",
     )
+    if not from_gateway:
+        report.candidate = identify_candidate(fixture, scope, strategy, diff)
     hunk = diff.splitlines()[3:]
     minimal = (
         sum(line.startswith("+") for line in hunk)
@@ -340,7 +338,30 @@ def prepare_candidate(
             report.disposition = "rejected"
             return None
         # The digest-pinned M0 reference also runs as a diagnostic after policy rejection.
+    # Persist only the canonical, policy-admitted edit when the source was a provider.
+    if from_gateway:
+        report.candidate = identify_candidate(
+            fixture, scope, strategy, make_diff(original, repaired, scope.path)
+        )
     return repaired
+
+
+def identify_candidate(
+    fixture: Fixture,
+    scope: Scope,
+    strategy: Literal["deterministic", "reference", "submitted", "llm"],
+    diff: str,
+) -> Candidate:
+    patch_hash = hash_bytes(diff.encode())
+    return Candidate(
+        id=hash_bytes(json_bytes([fixture.manifest_sha256, scope.change_id, patch_hash])),
+        strategy=strategy,
+        strategy_version=POLICY_VERSION,
+        change_id=scope.change_id,
+        path=scope.path,
+        patch_sha256=patch_hash,
+        unified_diff=diff,
+    )
 
 
 def verify(
@@ -353,10 +374,12 @@ def verify(
     patch: str | None = None,
     stage_timeout: float = STAGE_TIMEOUT,
     run_timeout: float = RUN_TIMEOUT,
+    proposer: Proposer | None = None,
+    run_id: str | None = None,
 ) -> VerificationReport:
     start = monotonic()
     report = VerificationReport(
-        run_id=str(uuid4()),
+        run_id=run_id or str(uuid4()),
         generated_at=datetime.now(UTC),
         fixture_id=fixture_id,
         policy_version=POLICY_VERSION,
@@ -367,7 +390,7 @@ def verify(
         ],
     )
     try:
-        _verify(report, adapter, root, reference, patch, stage_timeout, run_timeout)
+        _verify(report, adapter, root, reference, patch, stage_timeout, run_timeout, proposer)
     finally:
         report.duration_seconds = monotonic() - start
     return report
@@ -381,8 +404,9 @@ def _verify(
     patch: str | None,
     stage_timeout: float,
     run_timeout: float,
+    proposer: Proposer | None,
 ) -> None:
-    if reference is not None and patch is not None:
+    if sum(value is not None for value in (reference, patch, proposer)) > 1:
         record(
             report,
             "authorization",
@@ -451,7 +475,58 @@ def _verify(
         "Explicit change authorization matches the current input hashes",
     )
 
-    repaired = prepare_candidate(report, root, fixture, scope, reference, patch)
+    if proposer is not None:
+        observed = analysis.updated
+        expected_failure = "AssertionError: expected a transaction list"
+        if observed is None or not any(
+            test.node_id == scope.target
+            and test.status == "failed"
+            and any(
+                phase.phase == "call"
+                and phase.detail
+                and phase.detail.splitlines()[0] == expected_failure
+                for phase in test.phases
+            )
+            for test in observed.tests
+        ):
+            report.disposition = "abstained"
+            record(
+                report,
+                "patch_application",
+                "fail",
+                "unsupported_failure_evidence",
+                "The observed failure does not match the authorized proposal context",
+            )
+            return
+        try:
+            patch = proposer(
+                ProposalContext(
+                    report.run_id,
+                    scope,
+                    fixture.manifest_sha256,
+                    fixture.files[scope.path],
+                    "expected_list_got_envelope",
+                )
+            )
+        except GatewayError as exc:
+            report.disposition = exc.disposition
+            record(
+                report,
+                "patch_application",
+                "error" if exc.disposition == "infra_error" else "fail",
+                exc.code,
+                "The gateway did not admit a proposal",
+            )
+            return
+    repaired = prepare_candidate(
+        report,
+        root,
+        fixture,
+        scope,
+        reference,
+        patch,
+        from_gateway=proposer is not None,
+    )
     if repaired is not None:
         execute(report, fixture, scope, repaired, stage_timeout, run_timeout)
         finish_execution(report)

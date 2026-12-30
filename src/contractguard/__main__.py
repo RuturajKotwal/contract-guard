@@ -1,27 +1,18 @@
 """Local entry points for registered analysis and deterministic verification."""
 
 import argparse
-import os
-import stat
 from pathlib import Path
 
+from contractguard import llm_cli
 from contractguard.analysis import analyze
 from contractguard.contracts.oasdiff import Oasdiff
+from contractguard.errors import AnalysisError
+from contractguard.llm.models import GatewayError
 from contractguard.models import AnalysisReport
+from contractguard.runs import read_input
 from contractguard.verification.models import Approval, VerificationReport
 from contractguard.verification.policy import MAX_PATCH_BYTES, Refusal, approve
 from contractguard.verification.verify import verify
-
-
-def read_input(path: Path, limit: int) -> bytes:
-    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-    with os.fdopen(descriptor, "rb") as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-            raise ValueError("Expected a regular input file")
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("Input file exceeds the size limit")
-    return data
 
 
 def markdown(report: VerificationReport) -> str:
@@ -60,7 +51,16 @@ def main() -> int:
     candidate.add_argument("--reference", choices=("correct", "weak"))
     candidate.add_argument("--patch", type=Path)
     confirmation.add_argument("--format", choices=("json", "markdown"), default="json")
+    llm_cli.register(commands)
     args = parser.parse_args()
+    if args.command in llm_cli.COMMANDS:
+        try:
+            return llm_cli.execute(args)
+        except GatewayError as exc:
+            parser.error(exc.code)
+        except (OSError, ValueError, AnalysisError) as exc:
+            # Input and provider exception details are outside the telemetry allowlist.
+            parser.error(f"Cannot complete the local command ({type(exc).__name__})")
     if args.command == "analyze":
         report = analyze(args.fixture, adapter=Oasdiff(args.oasdiff))
         print(report.model_dump_json(indent=2))

@@ -22,7 +22,12 @@ class ProcessResult:
 
 
 def run_process(
-    command: list[str], cwd: Path, timeout: float, env: dict[str, str] | None = None
+    command: list[str],
+    cwd: Path,
+    timeout: float,
+    env: dict[str, str] | None = None,
+    *,
+    input_bytes: bytes | None = None,
 ) -> ProcessResult:
     started = monotonic()
     blocks: list[bytearray] = [bytearray(), bytearray()]
@@ -31,7 +36,7 @@ def run_process(
             command,
             cwd=cwd,
             env={"PATH": os.defpath, **(env or {})},
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if input_bytes is None else subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
@@ -45,12 +50,31 @@ def run_process(
     with process, selectors.DefaultSelector() as selector:
         selector.register(process.stdout, selectors.EVENT_READ, 0)
         selector.register(process.stderr, selectors.EVENT_READ, 1)
+        pending = memoryview(input_bytes or b"")
+        input_stream = process.stdin
+        if input_stream is not None:
+            if pending:
+                os.set_blocking(input_stream.fileno(), False)
+                selector.register(input_stream, selectors.EVENT_WRITE)
+            else:
+                input_stream.close()
         try:
             while selector.get_map():
                 remaining = started + timeout - monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(command, timeout)
-                for key, _ in selector.select(remaining):
+                for key, event in selector.select(remaining):
+                    if event == selectors.EVENT_WRITE:
+                        try:
+                            pending = pending[os.write(key.fd, pending) :]
+                        except BlockingIOError:
+                            continue
+                        except BrokenPipeError:
+                            pending = pending[len(pending) :]
+                        if not pending and input_stream is not None:
+                            selector.unregister(key.fileobj)
+                            input_stream.close()
+                        continue
                     chunk = os.read(key.fd, 8192)
                     if not chunk:
                         selector.unregister(key.fileobj)

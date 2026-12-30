@@ -1,0 +1,10 @@
+{
+  "version": "deepseek-2026-12-30-v1",
+  "verified_on": "2026-12-30",
+  "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "currency_unit": "USD nanodollars per token",
+  "peak_rates": {
+    "deepseek-flash": {"cached": 6, "uncached": 300, "output": 1200},
+    "deepseek-v4-pro": {"cached": 44, "uncached": 1320, "output": 3960}
+  }
+}

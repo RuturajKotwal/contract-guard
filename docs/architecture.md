@@ -48,3 +48,23 @@ The result includes the fresh analysis ID, bound approval, candidate diff and ha
 ## Later milestones
 
 M3 adds the provider adapter, bounded coordinator and full CLI. M5 wraps the same core with a control plane, durable jobs and review UI. Provider credentials, deployment services and protected evaluation material stay outside candidate execution and provider context.
+
+## M3 provider proposals and review
+
+```mermaid
+flowchart LR
+  M2["Fresh analysis and hash-bound approval"] --> Context["Minimal approved context"]
+  Context --> Gateway["Versioned proposal gateway"]
+  Gateway --> Mode["Mock, replay, or DeepSeek"]
+  Gateway --> Ledger["Transactional live reservation and reconciliation"]
+  Mode --> Schema["Strict response schema and scope"]
+  Schema --> Gate["M2 patch policy and independent Docker verification"]
+  Gate --> Store["Run report and JSON events"]
+  Store --> Review["Hash-bound review and export"]
+```
+
+The gateway is called only after the M2 change-authorization gate. It receives the scoped original consumer source and a normalized expected failure. The typed proposal returns one bounded diff. The same M2 structural, isolation, healthy-suite, oracle, mutation and cleanup gates decide the outcome across strategies. The M3 report wraps the existing verification schema and adds provider and attempt evidence. The deterministic CLI entry point remains available.
+
+The local CLI creates unique run directories with exclusive final reports. An explicit review binds the verified candidate to the stored report and patch hashes. Export rechecks policy, input pins and the accepted review. It emits the patch for the operator. [Configuration and telemetry](llm-configuration.md)
+
+The analysis report times oasdiff and trusted baseline and updated suite execution. M3 records per-request provider latency, total verification time and isolated suite and mutation durations. Authorization, patch policy, isolation setup, independent intent and cleanup currently record outcomes without separate stage timers.

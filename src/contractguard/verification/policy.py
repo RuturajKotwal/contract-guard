@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from difflib import unified_diff
+from typing import Literal
 
 from contractguard.models import AnalysisReport
 from contractguard.registry import Fixture
@@ -33,6 +34,15 @@ class Scope:
     method: str
     route: str
     field: str
+
+
+@dataclass(frozen=True)
+class ProposalContext:
+    run_id: str
+    scope: Scope
+    manifest_sha256: str
+    test_source: bytes
+    observed_failure: Literal["expected_list_got_envelope"]
 
 
 def approve(report: AnalysisReport, change_id: str, reason: str) -> Approval:

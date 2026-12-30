@@ -78,3 +78,20 @@ A dash indicates a combination outside the matrix. Each case runs both consumer 
 - [Milestone gates](TODO.md) and [verification status](STATUS.md)
 - [Architecture](docs/architecture.md), [threat model](docs/threat-model.md) and [decisions](DECISIONS.md)
 - [Authoritative product specification](PROJECT.md)
+
+## M3 mock and replay quick start
+
+The existing `analyze`, `approve` and deterministic `verify` commands remain available. After the M2 setup and hash-bound approval, run the mock strategy and optionally save its verified proposal for replay.
+
+```sh
+export PYTHONPATH=src OASDIFF=artifacts/tools/oasdiff UV_OFFLINE=1
+uv run --locked python -m contractguard run \
+  --approval artifacts/m2/approval.json --record-replay
+uv run --locked python -m contractguard benchmark --approval artifacts/m2/approval.json
+```
+
+The benchmark command is a fixed offline smoke for deterministic, correct mock and weak mock proposals. Use `run --mode replay --replay artifacts/runs/<run-id>/replay.json` with the same approval for another independent verification. Pass `--mock-case weak` to see the structural gate reject a validly formatted proposal.
+
+Inspect a run with `inspect --run-id <run-id>`. To authorize export, use `review --run-id <run-id> --candidate-id <candidate-id> --decision accept --reason '<review reason>'` for a verified candidate, then `export --run-id <run-id>` to emit its unified diff. The review is bound to the stored report and patch hashes.
+
+The DeepSeek adapter defaults to `deepseek-flash` with thinking disabled and requires explicit live authorization. Hosted CI and routine verification use offline modes. The one authorized live smoke returned structured usage, and M2 rejected the proposed diff before execution because its headers did not match the authorized test path. [Budget, pricing, configuration and evidence](docs/llm-configuration.md)

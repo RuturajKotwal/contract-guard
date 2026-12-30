@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CONTRACTGUARD_LIVE_KILL_SWITCH: "1"
+
 jobs:
   checks:
     runs-on: ubuntu-latest

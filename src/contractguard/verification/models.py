@@ -26,7 +26,7 @@ class Approval(EvidenceModel):
 
 class Candidate(EvidenceModel):
     id: str
-    strategy: Literal["deterministic", "reference", "submitted"]
+    strategy: Literal["deterministic", "reference", "submitted", "llm"]
     strategy_version: str
     change_id: str
     path: str

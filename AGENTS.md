@@ -9,3 +9,4 @@
 - Local implementation and checks within the approved milestone are authorized. Paid provider calls, cloud provisioning, external deployment, public exposure, commits and pushes require explicit authorization.
 - Use `make check` and `make smoke` for milestone checks. M1 integration tests use pinned oasdiff from `make tools` or the trusted `OASDIFF` override. Record observed results, skipped checks and remaining risks.
 - Use `make runner-image` and `make verify-smoke` for the M2 Docker gate. Keep it separate from host tests and require real isolation, mutation and cleanup evidence for milestone closure.
+- Keep M3 checks offline. Use mock or replay for automated runs. Live DeepSeek access requires separate budget authorization, explicit runtime opt-in, an initialized usage ledger and the live kill switch cleared.
