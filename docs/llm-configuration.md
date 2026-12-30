@@ -11,7 +11,7 @@
 
 The default model is `deepseek-flash`. The priced alternative is `deepseek-v4-pro`. Curl executes a fixed HTTPS request with a hard process deadline, a bounded response, and redirects, proxies and built-in retries disabled. The key comes from `DEEPSEEK_API_KEY` and is passed to the subprocess on stdin. The verified development machine used curl 8.14.1. [curl options](https://curl.se/docs/manpage.html)
 
-The gateway sends model parameters, the approved method and route, change/allowed path, old/new response shape and envelope field, a normalized list-shape failure and the original affected transaction consumer test. The live disclosure allowlist pins the reviewed synthetic test source. A source change requires a new disclosure review. Reference patches, oracle expectations, service code, raw failure logs and mutant details stay local.
+The gateway sends model parameters, the change ID, approved method and route, old and new response shapes and envelope field, a normalized list-shape failure, and the original affected transaction consumer test. The live disclosure allowlist pins the reviewed synthetic test source. A source change requires a new disclosure review. The authorized repository path, reference patches, oracle expectations, service code, raw failure logs and mutant details stay local.
 
 ## Limits
 
@@ -47,12 +47,20 @@ Set the kill switch to `1` or create `artifacts/usage/STOP_LIVE` to stop new tra
 
 `run` stores a versioned report and a structured event stream under its run ID in `artifacts/runs/`. Events correlate mode, pricing and prompt versions, request IDs, token usage, expense estimates, HTTP classifications and gate outcomes. Aggregate cost and token metrics from `request_finished` events and separate simulated data by mode. A provider transport attempt is an application observation. It can fail before DeepSeek receives it.
 
-`--record-replay` retains only the canonical diff from an independently verified candidate, with its input-context hash and schema version. The report retains the same review artifact. Rejected provider text, authorization headers, raw prompts and reasoning are outside the stored format. Failure, abstention and mutation evidence stay available for the M4 comparison. These single-fixture mock and replay cases exercise the pipeline and supply no measured live model performance.
+`--record-replay` retains the validated original and replacement lines only after independent verification. Replay format 2 binds the edit to the model, prompt and input context. Format 1 diff replays fail with `incompatible_replay_schema`. Generate a fresh offline replay or inspect the original report to review its historical evidence. Reports retain the canonical review diff after policy admission. Rejected provider text, authorization headers, raw prompts and reasoning are outside the stored format. Single-fixture mock and replay outcomes measure pipeline behavior.
 
-## Authorized live smoke result
+## Historical live smoke with the v1 diff interface
 
 On 2026-12-30 the owner authorized one `deepseek-flash` request with thinking disabled, zero retries, concurrency one and a 60-second timeout. The input estimate was 1,645 tokens against a 2,048-token limit. The request set `max_tokens` to 768 and used the scoped synthetic context described above. The ledger reserved **$0.001536** before dispatch.
 
 DeepSeek returned HTTP 200 and finish reason `stop` in 0.869 seconds. It reported zero cached input tokens, 391 uncached input tokens and 119 output tokens. The ledger reconciled to **$0.0002601** at peak rates and released **$0.0012759**. The ledger values are application estimates. The provider invoice was outside this check.
 
-The response passed schema validation. M2 rejected it with `patch_scope` because the diff headers failed the exact authorized-path check. The candidate did not reach isolated execution or the oracle and mutation gates. No retry occurred, and the shared `artifacts/usage/STOP_LIVE` file was restored. The [sanitized artifacts](../artifacts/m3/live-smoke/) contain the preflight evidence, report, events and ledger snapshot. This single smoke measures transport, accounting and rejection behavior on one fixture.
+The response passed schema validation. M2 rejected it with `patch_scope` because the diff headers failed the exact authorized-path check. The candidate did not reach isolated execution or the oracle and mutation gates. No retry occurred, and the shared `artifacts/usage/STOP_LIVE` file was restored. The [sanitized artifacts](../artifacts/m3/live-smoke/) contain the original preflight evidence, report, events and ledger snapshot. This single smoke measures transport, accounting and rejection behavior on one fixture.
+
+## Authorized live smoke with the v2 structured-edit interface
+
+On 2026-12-30 the owner authorized one `deepseek-flash` call using prompt `envelope-edit-v2` and response schema `2`. Thinking was disabled. The limits were 2,048 input tokens, 768 output tokens, concurrency one, a 60-second timeout and zero retries. Preflight estimated 1,713 input tokens for the reviewed synthetic context. The ledger reserved **$0.001536** before dispatch.
+
+DeepSeek returned HTTP 200 and finish reason `stop` in 0.668 seconds. It reported zero cached input tokens, 403 uncached input tokens and 80 output tokens. The ledger reconciled to **$0.0002169** at peak rates and released **$0.0013191**. The preserved two-call ledger totals **$0.0004770** in application estimates. The shared stop file was restored.
+
+The response passed schema validation. The original line matched uniquely in the approved test, and the controller built the canonical diff, which matched the deterministic patch. All 11 M2 gates passed in 5.858 seconds, including the independent intent check, targeted and full suites, isolation and cleanup. The candidate killed both required mutants and reached `verified_candidate`. The earlier v1 call had passed schema validation and stopped before execution at the diff-header gate. Each interface was exercised once on the same fixture. [V2 sanitized outcome and gate results](../artifacts/m3/structured-edit/live-smoke/outcome.json)

@@ -12,15 +12,7 @@ from pydantic import Field
 from contractguard.contracts.oasdiff import DiffAdapter
 from contractguard.llm.gateway import Event, Gateway
 from contractguard.llm.ledger import Ledger
-from contractguard.llm.models import (
-    SCHEMA_VERSION,
-    Limits,
-    MockCase,
-    Mode,
-    ModelName,
-    Proposal,
-    Replay,
-)
+from contractguard.llm.models import Limits, MockCase, Mode, ModelName, Replay
 from contractguard.models import EvidenceModel
 from contractguard.registry import REPO_ROOT, hash_bytes, json_bytes, load_fixture
 from contractguard.verification.models import Approval, VerificationReport
@@ -161,20 +153,18 @@ def run(
         record_replay
         and gateway
         and gateway.context_sha256
+        and gateway.accepted_edit is not None
         and candidate
         and verified.disposition == "verified_candidate"
     ):
         sanitized = Replay(
             model=model,
             context_sha256=gateway.context_sha256,
-            proposal=Proposal(
-                schema_version=SCHEMA_VERSION,
-                change_id=candidate.change_id,
-                path=candidate.path,
-                unified_diff=candidate.unified_diff,
-            ),
+            proposal=gateway.accepted_edit.model_copy(update={"confidence": None}),
         )
-        write_once(directory / "replay.json", sanitized.model_dump_json(indent=2))
+        write_once(
+            directory / "replay.json", sanitized.model_dump_json(indent=2, exclude_none=True)
+        )
     write_once(directory / "report.json", report.model_dump_json(indent=2))
     return report
 

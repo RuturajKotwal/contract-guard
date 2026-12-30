@@ -1,13 +1,16 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from contractguard.analysis import analyze
-from contractguard.llm.models import Replay
+from contractguard.llm import gateway
+from contractguard.llm.models import MockCase, Reply
+from contractguard.llm_cli import parse_replay
 from contractguard.runs import export_patch, review, run
 from contractguard.verification.models import Approval
-from contractguard.verification.policy import approve
+from contractguard.verification.policy import ProposalContext, approve
 
 FIXTURE = "transaction_envelope"
 
@@ -30,7 +33,8 @@ def test_mock_replay_and_review_use_independent_docker_gates(
     assert verification.candidate and verification.candidate.strategy == "llm"
     assert all(check.outcome == "pass" for check in verification.checks)
     directory = tmp_path / verification.run_id
-    captured = Replay.model_validate_json((directory / "replay.json").read_bytes())
+    captured = parse_replay((directory / "replay.json").read_bytes())
+    assert captured.proposal.confidence is None
     replayed = run(FIXTURE, approval, root=tmp_path, mode="replay", replay=captured)
     assert replayed.verification.disposition == "verified_candidate"
     assert replayed.verification.candidate
@@ -71,3 +75,26 @@ def test_missing_change_approval_prevents_proposal(tmp_path: Path) -> None:
     result = run(FIXTURE, None, root=tmp_path)
     assert result.verification.disposition == "abstained"
     assert [event.kind for event in result.events] == ["verification_finished"]
+
+
+def test_wrong_replacement_reaches_structure_and_is_never_corrected(
+    tmp_path: Path, approval: Approval, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mock_reply = gateway.mock_reply
+
+    def wrong_item(context: ProposalContext, case: MockCase, input_tokens: int) -> Reply:
+        reply = mock_reply(context, case, input_tokens)
+        assert reply.content is not None
+        proposal = json.loads(reply.content)
+        proposal["replacement_code"] = '    transactions = response.json()["other"]'
+        return replace(reply, content=json.dumps(proposal))
+
+    monkeypatch.setattr(gateway, "mock_reply", wrong_item)
+    result = run(FIXTURE, approval, root=tmp_path, record_replay=True)
+    report = result.verification
+    gates = {check.gate: check.outcome for check in report.checks}
+    assert any(event.response_validation == "accepted" for event in result.events)
+    assert gates["patch_application"] == "pass" and gates["structure"] == "fail"
+    assert report.disposition == "rejected"
+    assert report.candidate is None and report.runner_image is None
+    assert not (tmp_path / report.run_id / "replay.json").exists()

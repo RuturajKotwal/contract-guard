@@ -6,21 +6,30 @@ from pathlib import Path
 import pytest
 
 import contractguard.llm.gateway as gateway_module
-from contractguard.llm.gateway import Event, Gateway, mock_reply, pricing_for, request_context
+from contractguard.llm.gateway import (
+    Event,
+    Gateway,
+    mock_reply,
+    pricing_for,
+    request_context,
+    validate_proposal,
+)
 from contractguard.llm.ledger import Ledger
 from contractguard.llm.models import (
+    PROMPT_VERSION,
+    SCHEMA_VERSION,
     GatewayError,
     Limits,
     ModelName,
     Pricing,
-    Proposal,
     Rates,
     Replay,
     Reply,
     Usage,
 )
+from contractguard.llm_cli import parse_replay
 from contractguard.registry import load_fixture
-from contractguard.verification.policy import PATCH_PATH, TARGET, ProposalContext, Scope
+from contractguard.verification.policy import PATCH_PATH, TARGET, ProposalContext, Scope, apply_diff
 
 
 @pytest.fixture
@@ -74,14 +83,15 @@ def test_mock_and_replay_stay_offline(context: ProposalContext, tmp_path: Path) 
     ledger = Ledger(tmp_path / "budget.sqlite3")
     mock = Gateway(ledger=ledger, emit=events.append, provider_factory=offline_factory)
     diff = mock(context)
-    proposal = Proposal(
-        schema_version="1",
-        change_id=context.scope.change_id,
-        path=context.scope.path,
-        unified_diff=diff,
+    assert diff.splitlines()[:2] == [f"--- a/{PATCH_PATH}", f"+++ b/{PATCH_PATH}"]
+    assert apply_diff(context.test_source, diff, PATCH_PATH) == context.test_source.replace(
+        b"    transactions = response.json()\n", b'    transactions = response.json()["items"]\n'
     )
+    assert mock.accepted_edit is not None
     fingerprint = request_context(context)[1]
-    recorded = Replay(model="deepseek-flash", context_sha256=fingerprint, proposal=proposal)
+    recorded = Replay(
+        model="deepseek-flash", context_sha256=fingerprint, proposal=mock.accepted_edit
+    )
     replay = Gateway(
         mode="replay",
         ledger=ledger,
@@ -103,7 +113,7 @@ def test_mock_and_replay_stay_offline(context: ProposalContext, tmp_path: Path) 
 def test_prompt_only_contains_approved_synthetic_context(context: ProposalContext) -> None:
     raw, _ = request_context(context)
     parsed = json.loads(raw)
-    assert set(parsed) == {"change_id", "allowed_path", "change", "failure", "test_source"}
+    assert set(parsed) == {"change_id", "change", "failure", "test_source"}
     assert "settlement-999" not in raw
     assert "next_cursor" not in raw
     assert "oracle" not in raw
@@ -117,7 +127,7 @@ def test_prompt_only_contains_approved_synthetic_context(context: ProposalContex
         ("duplicated", "invalid_proposal_schema"),
         ("truncated", "truncated_response"),
         ("extra", "invalid_proposal_schema"),
-        ("bad_path", "proposal_out_of_scope"),
+        ("bad_path", "invalid_proposal_schema"),
         ("wrong_change", "proposal_out_of_scope"),
         ("missing_usage", "provider_usage_missing"),
         ("rate_limit", "rate_limit"),
@@ -137,7 +147,9 @@ def test_live_gateway_against_simulated_provider(
     payload = json.loads(good.content)
     broken = {
         "malformed": replace(good, content="SENSITIVE_BOGUS_TEXT{"),
-        "duplicated": replace(good, content=good.content[:-1] + ',"schema_version":"1"}'),
+        "duplicated": replace(
+            good, content=good.content[:-1] + f',"schema_version":"{SCHEMA_VERSION}"}}'
+        ),
         "truncated": replace(good, finish="length"),
         "extra": replace(good, content=json.dumps(payload | {"execute": "SENSITIVE_BOGUS_TEXT"})),
         "bad_path": replace(good, content=json.dumps(payload | {"path": "../service.py"})),
@@ -173,6 +185,77 @@ def test_live_gateway_against_simulated_provider(
             assert report.accounting_basis == "ambiguous"
         else:
             assert report.usage == broken.usage
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"original_code": "transactions = response.json()"}, "edit_original_missing"),
+        ({"original_code": "    transactions = response.json() "}, "edit_original_missing"),
+        ({"original_code": "from fastapi.testclient import TestClient"}, "edit_out_of_scope"),
+        ({"replacement_code": "    transactions = response.json()"}, "edit_no_change"),
+        ({"replacement_code": "    pass\n    pass"}, "invalid_proposal_schema"),
+        ({"replacement_code": "    pass\r"}, "invalid_proposal_schema"),
+        ({"replacement_code": "    pass\x00"}, "invalid_proposal_schema"),
+        ({"replacement_code": " "}, "invalid_proposal_schema"),
+        ({"replacement_code": "é" * 129}, "invalid_proposal_schema"),
+        ({"replacement_code": "a" * 257}, "invalid_proposal_schema"),
+        ({"replacement_code": None}, "invalid_proposal_schema"),
+        ({"schema_version": "1"}, "invalid_proposal_schema"),
+    ],
+)
+def test_rejects_invalid_edits(
+    context: ProposalContext, changes: dict[str, object], code: str
+) -> None:
+    good = mock_reply(context, "correct", 100)
+    assert good.content
+    payload = json.loads(good.content) | changes
+    with pytest.raises(GatewayError, match=code):
+        validate_proposal(replace(good, content=json.dumps(payload)), context)
+
+
+def test_rejects_ambiguous_line_even_when_one_match_is_in_the_target(
+    context: ProposalContext,
+) -> None:
+    duplicate = b"\n\ndef other_function():\n    transactions = response.json()\n"
+    ambiguous = replace(context, test_source=context.test_source + duplicate)
+    with pytest.raises(GatewayError, match="edit_original_ambiguous"):
+        validate_proposal(mock_reply(context, "correct", 100), ambiguous)
+
+
+def test_replay_schema_is_explicitly_versioned(context: ProposalContext) -> None:
+    reply = mock_reply(context, "correct", 100)
+    assert reply.content
+    current = {
+        "version": 2,
+        "prompt_version": PROMPT_VERSION,
+        "model": "deepseek-flash",
+        "context_sha256": request_context(context)[1],
+        "proposal": json.loads(reply.content),
+    }
+
+    def encoded(row: dict[str, object]) -> bytes:
+        return json.dumps(row).encode()
+
+    assert parse_replay(encoded(current)).version == 2
+    legacy = current | {
+        "version": 1,
+        "prompt_version": "envelope-v1",
+        "proposal": {
+            "schema_version": "1",
+            "change_id": context.scope.change_id,
+            "path": PATCH_PATH,
+            "unified_diff": "legacy diff",
+        },
+    }
+    for row in (
+        legacy,
+        current | {"version": 1},
+        current | {"prompt_version": "envelope-v1"},
+        current | {"proposal": legacy["proposal"]},
+    ):
+        with pytest.raises(GatewayError, match="incompatible_replay_schema"):
+            parse_replay(encoded(row))
 
 
 def test_rate_limit_retry_and_reconcile_success(context: ProposalContext, funded: Ledger) -> None:

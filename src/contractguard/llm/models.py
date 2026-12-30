@@ -8,8 +8,10 @@ from pydantic import Field
 
 from contractguard.models import EvidenceModel
 
-PROMPT_VERSION: Final = "envelope-v1"
-SCHEMA_VERSION: Final = "1"
+PROMPT_VERSION: Final = "envelope-edit-v2"
+SCHEMA_VERSION: Final = "2"
+REPLAY_VERSION: Final = 2
+MAX_EDIT_BYTES: Final = 256
 type Mode = Literal["mock", "replay", "live"]
 type MockCase = Literal["correct", "weak"]
 type Positive = Annotated[int, Field(gt=0)]
@@ -59,20 +61,20 @@ class Usage(EvidenceModel):
         )
 
 
-class Proposal(EvidenceModel):
-    schema_version: Literal["1"]
+class EditProposal(EvidenceModel):
+    schema_version: Literal["2"]
     change_id: str = Field(min_length=1, max_length=128)
-    path: str = Field(min_length=1, max_length=255)
-    unified_diff: str = Field(min_length=1, max_length=4096, repr=False)
+    original_code: str = Field(min_length=1, max_length=MAX_EDIT_BYTES, repr=False)
+    replacement_code: str = Field(min_length=1, max_length=MAX_EDIT_BYTES, repr=False)
     confidence: Literal["high", "medium", "low"] | None = None
 
 
 class Replay(EvidenceModel):
-    version: Literal[1] = 1
+    version: Literal[2] = REPLAY_VERSION
     model: ModelName
-    prompt_version: Literal["envelope-v1"] = PROMPT_VERSION
+    prompt_version: Literal["envelope-edit-v2"] = PROMPT_VERSION
     context_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    proposal: Proposal
+    proposal: EditProposal
 
 
 @dataclass(frozen=True)

@@ -103,7 +103,7 @@ def authorize(report: AnalysisReport, fixture: Fixture, approval: Approval | Non
     return Scope(change.id, PATCH_PATH, TARGET, "get", "/transactions", "items")
 
 
-def rewrite(source: bytes, scope: Scope) -> bytes:
+def target_test(source: bytes, scope: Scope) -> ast.FunctionDef:
     try:
         # AST locations are UTF-8 byte offsets.
         tree = ast.parse(source.decode("utf-8"))
@@ -117,7 +117,11 @@ def rewrite(source: bytes, scope: Scope) -> bytes:
     ]
     if len(matching) != 1:
         raise Refusal("rewrite_ambiguous", "Expected one supported test definition")
-    body = matching[0].body
+    return matching[0]
+
+
+def rewrite(source: bytes, scope: Scope) -> bytes:
+    body = target_test(source, scope).body
     request = ast.parse(f"response = client.{scope.method}({json.dumps(scope.route)})").body[0]
     access = ast.parse("transactions = response.json()").body[0]
     if (
@@ -147,6 +151,28 @@ def make_diff(source: bytes, updated: bytes, path: str) -> str:
             tofile=f"b/{path}",
         )
     )
+
+
+def make_edit_diff(context: ProposalContext, original: bytes, replacement: bytes) -> str:
+    """Compile one exact LF-terminated source line without choosing its replacement."""
+    source, scope = context.test_source, context.scope
+    lines = source.splitlines(keepends=True)
+    matches = [index for index, line in enumerate(lines) if line == original + b"\n"]
+    if not matches:
+        raise Refusal("edit_original_missing", "The original line is absent from the pinned test")
+    if len(matches) != 1:
+        raise Refusal("edit_original_ambiguous", "The original line occurs more than once")
+    (index,) = matches
+    target = target_test(source, scope)
+    if target.end_lineno is None or not target.lineno < index + 1 <= target.end_lineno:
+        raise Refusal("edit_out_of_scope", "The matched line is outside the authorized test")
+    if original == replacement:
+        raise Refusal("edit_no_change", "The proposed edit leaves the line unchanged")
+    lines[index] = replacement + b"\n"
+    diff = make_diff(source, b"".join(lines), scope.path)
+    if len(diff.encode()) > MAX_PATCH_BYTES or len(diff.splitlines()) > MAX_PATCH_LINES:
+        raise Refusal("edit_diff_limit", "The generated patch exceeds the patch limits")
+    return diff
 
 
 def apply_diff(source: bytes, diff: str, path: str) -> bytes:

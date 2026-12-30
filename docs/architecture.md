@@ -57,13 +57,14 @@ flowchart LR
   Context --> Gateway["Versioned proposal gateway"]
   Gateway --> Mode["Mock, replay, or DeepSeek"]
   Gateway --> Ledger["Transactional live reservation and reconciliation"]
-  Mode --> Schema["Strict response schema and scope"]
-  Schema --> Gate["M2 patch policy and independent Docker verification"]
+  Mode --> Schema["Versioned single-line edit"]
+  Schema --> Patch["Exact match and controller-built diff"]
+  Patch --> Gate["M2 patch policy and independent Docker verification"]
   Gate --> Store["Run report and JSON events"]
   Store --> Review["Hash-bound review and export"]
 ```
 
-The gateway is called only after the M2 change-authorization gate. It receives the scoped original consumer source and a normalized expected failure. The typed proposal returns one bounded diff. The same M2 structural, isolation, healthy-suite, oracle, mutation and cleanup gates decide the outcome across strategies. The M3 report wraps the existing verification schema and adds provider and attempt evidence. The deterministic CLI entry point remains available.
+The gateway is called only after the M2 change-authorization gate. It receives the scoped original consumer source and a normalized expected failure. The proposal supplies the approved change ID and two exact lines. The controller resolves the path from trusted scope, checks the original line has one match inside the authorized test, and builds the diff with the existing builder. The same M2 structural, isolation, healthy-suite, oracle, mutation and cleanup gates decide the outcome across strategies. The M3 report wraps the existing verification schema and adds provider and attempt evidence. The deterministic CLI entry point generates its patch independently.
 
 The local CLI creates unique run directories with exclusive final reports. An explicit review binds the verified candidate to the stored report and patch hashes. Export rechecks policy, input pins and the accepted review. It emits the patch for the operator. [Configuration and telemetry](llm-configuration.md)
 

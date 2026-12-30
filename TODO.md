@@ -1,6 +1,6 @@
 # Implementation milestones
 
-M0, M1 and M2 are complete. M3 implementation and offline gates are verified. The one authorized live smoke reconciled provider usage and rejected the returned patch at the M2 path gate. Requirement IDs refer to [PROJECT.md](PROJECT.md). Gates require observed evidence.
+M0, M1 and M2 are complete. M3 passed the offline gate and the separately authorized structured-edit live smoke for the registered fixture. The original v1 live smoke was rejected at the M2 path gate. Requirement IDs refer to [PROJECT.md](PROJECT.md). Gates require observed evidence.
 
 ## M0 — Bootstrap
 
@@ -35,6 +35,8 @@ M0, M1 and M2 are complete. M3 implementation and offline gates are verified. Th
 | M3.2 Budget, transport and telemetry | Verified offline | M3.1 | FR-11, NFR-01, NFR-02, NFR-05, NFR-10 | Simulated requests prove transactional persistence, race handling, pricing bounds, opt-in and stop gates, bounded retries, failure accounting and redaction. |
 | M3.3 CLI and evidence | Verified offline | M3.1, M3.2 | FR-11, FR-12, FR-14 | Run, inspect, review, export and single-fixture smoke commands reproduced. 128 host tests, nine Docker tests and the independent eight-case M0 smoke passed with live access disabled. |
 | M3.4 Live provider smoke | Executed, patch rejected | M3.3 | NFR-10 | One authorized Flash call returned HTTP 200 and structured usage. The budget settled at an estimated USD 0.0002601. M2 rejected the diff headers before execution. The live stop switch was restored. |
+| M3.5 Structured-edit interface | Verified offline | M3.4 | FR-05–FR-11, NFR-04 | Match one exact original line inside the authorized test and generate the diff from trusted scope. Both strategies use M2. Reject invalid edits and incompatible replay versions. Preserve the v1 evidence. All host, regression and Docker checks passed. |
+| M3.6 Structured-edit live smoke | Verified | M3.5 | NFR-10 | One authorized Flash call at the prior limits. Schema, exact-line admission and canonical diff passed. All 11 M2 gates passed and both mutants were killed. Peak-rate estimate USD 0.0002169, zero retries and live stop switch restored. |
 
 ## Subsequent milestones
 

@@ -8,7 +8,15 @@ from pathlib import Path
 
 from contractguard.contracts.oasdiff import Oasdiff
 from contractguard.llm.ledger import Ledger
-from contractguard.llm.models import Limits, Replay
+from contractguard.llm.models import (
+    PROMPT_VERSION,
+    REPLAY_VERSION,
+    SCHEMA_VERSION,
+    GatewayError,
+    Limits,
+    Replay,
+)
+from contractguard.registry import unique_object
 from contractguard.runs import (
     LEDGER,
     RUNS,
@@ -64,6 +72,24 @@ def exit_code(disposition: VerificationDisposition) -> int:
     if disposition in {"verified_candidate", "no_change_needed"}:
         return 0
     return 2 if disposition == "infra_error" else 1
+
+
+def parse_replay(contents: bytes) -> Replay:
+    try:
+        raw = json.loads(contents, object_pairs_hook=unique_object)
+        if not isinstance(raw, dict):
+            raise ValueError("Expected a replay object")
+        proposal = raw.get("proposal")
+        if (
+            type(raw.get("version")) is not int
+            or raw["version"] != REPLAY_VERSION
+            or raw.get("prompt_version") != PROMPT_VERSION
+            or (isinstance(proposal, dict) and proposal.get("schema_version") != SCHEMA_VERSION)
+        ):
+            raise GatewayError("incompatible_replay_schema", disposition="abstained")
+        return Replay.model_validate(raw)
+    except (ValueError, RecursionError) as exc:
+        raise GatewayError("invalid_replay", disposition="abstained") from exc
 
 
 def execute(args: argparse.Namespace) -> int:
@@ -131,7 +157,7 @@ def execute(args: argparse.Namespace) -> int:
         and args.mode != "mock"
     ):
         raise ValueError("The selected strategy and execution mode are incompatible")
-    replay = Replay.model_validate_json(read_input(args.replay, 16_384)) if args.replay else None
+    replay = parse_replay(read_input(args.replay, 16_384)) if args.replay else None
     report = run(
         args.fixture,
         approval,

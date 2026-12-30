@@ -90,8 +90,8 @@ uv run --locked python -m contractguard run \
 uv run --locked python -m contractguard benchmark --approval artifacts/m2/approval.json
 ```
 
-The benchmark command is a fixed offline smoke for deterministic, correct mock and weak mock proposals. Use `run --mode replay --replay artifacts/runs/<run-id>/replay.json` with the same approval for another independent verification. Pass `--mock-case weak` to see the structural gate reject a validly formatted proposal.
+The benchmark command is a fixed offline smoke for deterministic, correct mock and weak mock proposals. The model proposes a one-line structured edit and the controller builds the diff for the authorized test. Use `run --mode replay --replay artifacts/runs/<run-id>/replay.json` with a current replay record and the same approval for another independent verification. Pass `--mock-case weak` to see the structural gate reject an edit that removes an assertion.
 
 Inspect a run with `inspect --run-id <run-id>`. To authorize export, use `review --run-id <run-id> --candidate-id <candidate-id> --decision accept --reason '<review reason>'` for a verified candidate, then `export --run-id <run-id>` to emit its unified diff. The review is bound to the stored report and patch hashes.
 
-The DeepSeek adapter defaults to `deepseek-flash` with thinking disabled and requires explicit live authorization. Hosted CI and routine verification use offline modes. The one authorized live smoke returned structured usage, and M2 rejected the proposed diff before execution because its headers did not match the authorized test path. [Budget, pricing, configuration and evidence](docs/llm-configuration.md)
+The DeepSeek adapter defaults to `deepseek-flash` with thinking disabled and requires explicit live authorization. Hosted CI and routine verification use offline modes. The original v1 smoke stopped at the diff-header gate. The separately authorized v2 structured-edit smoke produced a candidate that passed every M2 gate and killed both mutants on the registered fixture. [Budget, pricing, configuration and evidence](docs/llm-configuration.md)
